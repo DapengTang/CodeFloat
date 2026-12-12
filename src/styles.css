@@ -1,0 +1,745 @@
+@import "tailwindcss";
+
+:root {
+  --bg-chrome: #0d0e11;
+  --bg-editor: #121317;
+  --bg-panel: #15171c;
+  --bg-elevated: #1c1f26;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.1);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+
+  --text-primary: #eceef2;
+  --text-secondary: #9ca3b0;
+  --text-muted: #636b78;
+
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-border: rgba(59, 130, 246, 0.35);
+  --accent-text: #93c5fd;
+
+  --green: #34d399;
+  --green-text: #6ee7b7;
+  --green-bg: rgba(52, 211, 153, 0.12);
+  --green-border: rgba(52, 211, 153, 0.28);
+
+  --amber: #fbbf24;
+  --amber-bg: rgba(251, 191, 36, 0.13);
+  --amber-border: rgba(251, 191, 36, 0.3);
+
+  --red: #f87171;
+  --red-text: #fca5a5;
+  --red-bg: rgba(248, 113, 113, 0.13);
+  --red-border: rgba(248, 113, 113, 0.3);
+
+  --console-text: #a7f3d0;
+  --scroll-thumb: rgba(255, 255, 255, 0.14);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme='light'] {
+  --bg-chrome: #f5f6f8;
+  --bg-editor: #ffffff;
+  --bg-panel: #fafbfc;
+  --bg-elevated: #eff1f5;
+  --bg-hover: rgba(15, 23, 42, 0.05);
+  --bg-active: rgba(15, 23, 42, 0.09);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
+
+  --text-primary: #111318;
+  --text-secondary: #4b5563;
+  --text-muted: #8b93a1;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-border: rgba(37, 99, 235, 0.28);
+  --accent-text: #1d4ed8;
+
+  --green: #16a34a;
+  --green-text: #15803d;
+  --green-bg: rgba(22, 163, 74, 0.1);
+  --green-border: rgba(22, 163, 74, 0.24);
+
+  --amber: #d97706;
+  --amber-bg: rgba(217, 119, 6, 0.11);
+  --amber-border: rgba(217, 119, 6, 0.25);
+
+  --red: #dc2626;
+  --red-text: #b91c1c;
+  --red-bg: rgba(220, 38, 38, 0.09);
+  --red-border: rgba(220, 38, 38, 0.24);
+
+  --console-text: #166534;
+  --scroll-thumb: rgba(15, 23, 42, 0.16);
+  --scroll-thumb-hover: rgba(15, 23, 42, 0.28);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-chrome);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.cf-drag {
+  -webkit-app-region: drag;
+}
+
+.cf-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.cf-mono {
+  font-family: "JetBrains Mono", "SF Mono", Menlo, ui-monospace, monospace;
+}
+
+/* CodeMirror host & diagnostics */
+.cf-editor-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-editor);
+}
+
+.cf-editor-host {
+  height: 100%;
+  width: 100%;
+}
+
+.cf-line-error-syntax {
+  background-color: rgba(248, 113, 113, 0.16) !important;
+  box-shadow: inset 2px 0 0 #f87171;
+}
+
+.cf-line-error-runtime {
+  background-color: rgba(251, 191, 36, 0.14) !important;
+  box-shadow: inset 2px 0 0 #fbbf24;
+}
+
+.cf-diagnostic-gutter {
+  width: 14px;
+}
+
+.cf-gutter-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.cf-gutter-dot-syntax {
+  background: #f87171;
+  box-shadow: 0 0 6px rgba(248, 113, 113, 0.65);
+}
+
+.cf-gutter-dot-warning,
+.cf-gutter-dot-runtime {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.65);
+}
+
+/* Resizable panel handle */
+.cf-panel-handle {
+  height: 5px;
+  background: transparent;
+  position: relative;
+  cursor: row-resize;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.cf-panel-handle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 1px;
+  background: var(--border-subtle);
+  transition: background 0.15s ease, height 0.15s ease;
+}
+
+.cf-panel-handle:hover::before,
+.cf-panel-handle[data-resize-handle-active]::before {
+  height: 2px;
+  background: var(--accent);
+}
+
+.cf-panel-handle-v {
+  width: 5px;
+  background: transparent;
+  position: relative;
+  cursor: col-resize;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-panel-handle-v::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+  background: var(--border-subtle);
+  transition: background 0.15s ease, width 0.15s ease;
+}
+
+.cf-panel-handle-v:hover::before,
+.cf-panel-handle-v[data-resize-handle-active]::before {
+  width: 2px;
+  background: var(--accent);
+}
+
+/* Refined CodeMirror autocomplete tooltip */
+.cm-tooltip.cm-tooltip-autocomplete {
+  border: 1px solid var(--border-strong) !important;
+  background: var(--bg-panel) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42) !important;
+  padding: 4px !important;
+  overflow: hidden !important;
+}
+
+.cm-tooltip-autocomplete > ul {
+  font-family: "JetBrains Mono", "SF Mono", Menlo, ui-monospace, monospace !important;
+  font-size: 12px !important;
+  max-height: 220px !important;
+}
+
+.cm-tooltip-autocomplete > ul > li {
+  border-radius: 6px !important;
+  padding: 3px 8px !important;
+  color: var(--text-primary) !important;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent-soft) !important;
+  color: var(--accent-text) !important;
+}
+
+.cm-completionDetail {
+  color: var(--text-muted) !important;
+  font-style: normal !important;
+  margin-left: 8px !important;
+  font-size: 11px !important;
+}
+
+/* Workbench chrome (VS Code stealth mode) & Zen mode */
+.cf-view-vscode {
+  --work-editor: #1e1e1e;
+  --work-side: #252526;
+  --work-title: #323233;
+  --work-rail: #333333;
+  --work-selected: #37373d;
+  --work-line: #454545;
+  --work-blue: #007acc;
+  --explorer-width: 0px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px var(--explorer-width) minmax(0, 1fr);
+  grid-template-rows: 34px 35px 24px minmax(0, 1fr) auto 22px;
+  color: var(--text-primary);
+  background: var(--work-editor);
+}
+
+:root[data-theme='light'] .cf-view-vscode {
+  --work-editor: #ffffff;
+  --work-side: #f3f3f3;
+  --work-title: #ebebeb;
+  --work-rail: #e9e9e9;
+  --work-selected: #dce8f4;
+  --work-line: #d4d4d4;
+}
+
+.cf-view-vscode.explorer-open {
+  --explorer-width: clamp(145px, 23vw, 225px);
+}
+
+.cf-view-vscode :is(.cm-editor, .cm-gutters) {
+  background-color: var(--work-editor) !important;
+}
+
+.cf-view-vscode .cm-gutters {
+  border-right: 0 !important;
+}
+
+.work-title,
+.work-tabs,
+.work-crumb,
+.work-status,
+.work-panel header,
+.cf-zen-actions {
+  display: flex;
+  align-items: center;
+}
+
+.work-fill {
+  flex: 1;
+}
+
+:is(.work-title, .work-tabs, .work-activity, .work-explorer, .work-status, .work-panel, .cf-zen-actions)
+  button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+:is(.work-title, .work-tabs, .work-activity, .work-explorer, .work-status, .work-panel, .cf-zen-actions)
+  button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.work-title {
+  grid-area: 1 / 1 / 2 / -1;
+  justify-content: center;
+  padding: 0 76px;
+  -webkit-app-region: drag;
+  background: var(--work-title);
+  border-bottom: 1px solid var(--work-line);
+}
+
+.work-title button {
+  -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 23px;
+  width: min(42vw, 380px);
+  font-size: 12px;
+  border: 1px solid var(--work-line);
+  border-radius: 5px;
+  background: var(--work-side);
+}
+
+.work-activity {
+  grid-area: 2 / 1 / 6 / 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--work-rail);
+  border-right: 1px solid var(--work-line);
+}
+
+.work-activity button {
+  height: 45px;
+  color: var(--text-secondary);
+  border-left: 2px solid transparent;
+  display: grid;
+  place-items: center;
+}
+
+.work-activity button[aria-pressed='true'] {
+  border-left-color: var(--work-blue);
+  color: var(--text-primary);
+}
+
+.work-activity svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+}
+
+.work-explorer {
+  grid-area: 2 / 2 / 6 / 3;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+  border-right: 1px solid var(--work-line);
+  background: var(--work-side);
+}
+
+.work-explorer header,
+.work-root {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.work-explorer header {
+  height: 35px;
+  justify-content: space-between;
+}
+
+.work-root {
+  height: 28px;
+  margin-top: 5px;
+  letter-spacing: 0.06em;
+}
+
+.work-explorer section button,
+.work-explorer .work-file {
+  width: 100%;
+  text-align: left;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.work-explorer svg,
+.work-tabs svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.work-explorer .nested {
+  padding-left: 22px;
+}
+
+.work-explorer .work-file svg,
+.work-tabs .selected svg {
+  color: #4a9bbd;
+}
+
+.work-explorer button:hover,
+.work-activity button:hover,
+.work-tabs button:hover {
+  background: var(--work-selected);
+}
+
+.work-file[aria-current='true'] {
+  background: var(--work-selected);
+}
+
+.work-tabs {
+  grid-area: 2 / 3;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--work-side);
+  border-bottom: 1px solid var(--work-line);
+}
+
+.work-tabs button {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.work-tabs button:first-child {
+  max-width: 55%;
+}
+
+.work-tabs button.selected {
+  background: var(--work-editor);
+  box-shadow: inset 0 2px var(--work-blue);
+}
+
+.work-tabs button:disabled {
+  opacity: 0.5;
+}
+
+.work-crumb {
+  grid-area: 3 / 3;
+  padding: 0 12px;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--text-secondary);
+}
+
+.work-crumb svg,
+.work-status svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cf-view-vscode .cf-editor-wrap,
+.cf-view-vscode .work-description {
+  grid-area: 4 / 3;
+  min-width: 0;
+  min-height: 0;
+}
+
+.work-description {
+  padding: 12px 18px;
+  overflow: auto;
+  line-height: 1.65;
+  background: var(--bg-panel);
+}
+
+.work-description h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.work-description p,
+.work-description pre {
+  margin: 6px 0 10px;
+}
+
+.work-description pre,
+.work-log pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.55 "JetBrains Mono", "SF Mono", Menlo, monospace;
+}
+
+.work-panel {
+  grid-area: 5 / 3;
+  min-width: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--work-editor, var(--bg-panel));
+}
+
+.work-panel header {
+  height: 31px;
+  padding: 0 8px;
+  gap: 8px;
+}
+
+.work-panel header button {
+  font-size: 12px;
+  height: 100%;
+  padding: 0 4px;
+}
+
+.work-panel button[aria-pressed='true'] {
+  border-bottom: 2px solid var(--accent);
+}
+
+.work-log {
+  padding: 4px 12px 8px;
+  height: clamp(70px, 18vh, 175px);
+  overflow: auto;
+}
+
+.work-log details,
+.work-log p {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.work-log summary {
+  cursor: pointer;
+}
+
+.work-log textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--bg-elevated);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.work-log .work-diagnostic {
+  display: block;
+  text-align: left;
+  color: var(--amber);
+}
+
+.work-status {
+  grid-area: 6 / 1 / 7 / -1;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  background: #0068a4;
+  color: white;
+  font-size: 11px;
+}
+
+.work-status button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cf-zen-bar {
+  height: 28px;
+  flex: none;
+  padding: 0 10px 0 76px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  background: var(--bg-editor);
+  -webkit-app-region: drag;
+}
+
+.cf-zen-actions {
+  -webkit-app-region: no-drag;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cf-zen-bar:hover .cf-zen-actions,
+.cf-zen-actions:focus-within {
+  opacity: 1;
+}
+
+.cf-zen-actions button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+
+.cf-zen-actions button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.cf-zen-actions svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cf-view-zen .work-description {
+  max-height: 32vh;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cf-view-zen .cf-editor-wrap {
+  min-height: 0;
+}
+
+@media (max-width: 619px) {
+  .cf-view-vscode.explorer-open {
+    --explorer-width: 0px;
+  }
+  .work-explorer {
+    position: absolute;
+    z-index: 4;
+    inset: 34px auto 22px 44px;
+    grid-area: auto;
+    width: 190px;
+    box-shadow: 3px 0 9px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* Subtle macOS-style scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+/* A single resizable side pane keeps all reference material beside the code. */
+.cf-side { container: sidebar / inline-size; }
+.cf-code-pane { container: codepane / inline-size; }
+.cf-side-tabs { gap: 2px; }
+.cf-side-tabs > button { padding-inline: 9px; }
+.cf-side-tabs > button:hover { color: var(--text-primary); }
+.cf-side-count { font-size: 11px; font-variant-numeric: tabular-nums; }
+.cf-side pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-side [class*="overflow-y-auto"] > * { flex-shrink: 0; }
+@container sidebar (max-width: 380px) {
+  .cf-side-tabs { justify-content: space-around; gap: 0; padding-inline: 2px; }
+  .cf-side-tabs > button { gap: 3px; padding-inline: 4px; }
+  .cf-side-tabs svg, .cf-side-label { display: none; }
+}
+@container sidebar (max-width: 245px) {
+  .cf-side-tabs > button { font-size: 11px; padding-inline: 2px; }
+  .cf-side-count { font-size: 10px; }
+  .cf-side-tabs > button:has(.cf-side-count) { flex-direction: column; justify-content: center; line-height: 1; }
+}
+@container codepane (max-width: 385px) {
+  .cf-actions { padding-inline: 5px; gap: 4px; }
+  .cf-actions > div { gap: 3px; }
+  .cf-solved-label { display: none; }
+}
+@container codepane (max-width: 298px) {
+  .cf-run-label { display: none; }
+  .cf-actions button { padding-inline: 5px; }
+}
+
+/* Keep the expand control reachable when only a narrow editor remains. */
+@media (max-width: 439px) {
+  .cf-view-standard > header.cf-drag { gap: 2px; padding-right: 3px; }
+  .cf-view-standard > header.cf-drag > :nth-child(2) { display: none; }
+  .cf-view-standard > header.cf-drag > :first-child svg { display: none; }
+  .cf-view-standard > footer { padding-inline: 4px; gap: 2px; }
+  .cf-view-standard > footer > :last-child { display: none; }
+}
+@media (max-width: 302px) {
+  .cf-view-standard > header.cf-drag > :first-child { display: none; }
+  .cf-view-standard > header.cf-drag { justify-content: flex-end; }
+  .cf-view-standard > footer > :first-child > div { display: none; }
+}
+
+.cf-question-box {
+  max-height: 62%;
+  overflow-y: auto;
+}
+.cf-question-box > * { flex-shrink: 0; }
+.cf-question-box button[aria-pressed], .cf-question-box button[aria-expanded] {
+  border-radius: 5px;
+  padding: 3px 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.cf-question-box button[aria-pressed]:hover, .cf-question-box button[aria-expanded]:hover {
+  background: var(--bg-hover);
+}
+.cf-question-box button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+@container sidebar (max-width: 300px) {
+  .cf-question-box { margin: 0 6px 6px; padding: 6px; }
+  .cf-question-shortcut { display: none; }
+  .cf-question-box pre { max-height: 54px; }
+  .cf-ai-quick { padding: 6px; gap: 4px; }
+  .cf-ai-quick button { padding-inline: 5px; }
+}
+@container codepane (max-width: 460px) {
+  .cf-ask-selection span { display: none; }
+}
+@container codepane (max-width: 270px) {
+  .cf-ask-selection { display: none; }
+}

@@ -1,0 +1,36 @@
+node_modules/
+dist/
+dist-electron/
+release/
+.DS_Store
+*.log
+
+# Local workspace, practice data and service credentials
+workspace.json
+workspace.json.*.tmp
+state.json
+history.jsonl
+style-profile.md
+ai-config.json
+leetcode-config.json
+feishu-sync.json
+review-sync.json
+*.json.*.tmp
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+
+# Tool caches and desktop builds
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.tsbuildinfo
+*.app/
+*.dmg
+*.zip

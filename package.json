@@ -1,0 +1,122 @@
+{
+  "name": "codefloat",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "CodeFloat Contributors",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "A floating Python scratchpad for local algorithm practice, test cases, and spaced review.",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron . --dev\"",
+    "build": "vite build && tsc -p tsconfig.electron.json",
+    "start": "npm run build && electron .",
+    "pack:mac": "pnpm run build && electron-builder --mac dir",
+    "dist:mac": "pnpm run build && electron-builder --mac dmg",
+    "test": "node --test tests/*.test.cjs",
+    "test:desktop": "pnpm run build && node tests/desktop.cjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "check": "pnpm run typecheck && pnpm test && pnpm run test:desktop"
+  },
+  "build": {
+    "appId": "com.codefloat.app",
+    "productName": "CodeFloat",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "data",
+        "to": "data",
+        "filter": [
+          "hot100.json",
+          "solutions_hot100.json",
+          "style-profile.example.md"
+        ]
+      },
+      {
+        "from": "python",
+        "to": "python",
+        "filter": [
+          "runner.py"
+        ]
+      },
+      {
+        "from": "assets",
+        "to": "assets",
+        "filter": [
+          "icon.png",
+          "icon.ico",
+          "icon.icns",
+          "trayTemplate.png",
+          "trayTemplate@2x.png",
+          "tray-win.png"
+        ]
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.codefloat.txt"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "assets/icon.icns",
+      "target": [
+        "dmg",
+        "dir"
+      ],
+      "artifactName": "CodeFloat-${version}-macOS-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.18.6",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/lang-python": "^6.1.6",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/lint": "^6.8.5",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/theme-one-dark": "^6.1.2",
+    "@codemirror/view": "^6.36.5",
+    "@radix-ui/react-dropdown-menu": "^2.2.2",
+    "@radix-ui/react-popover": "^1.3.2",
+    "@radix-ui/react-switch": "^1.4.2",
+    "@radix-ui/react-tooltip": "^1.4.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-resizable-panels": "^4.27.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "1.62.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.1",
+    "wait-on": "^8.0.2"
+  }
+}
