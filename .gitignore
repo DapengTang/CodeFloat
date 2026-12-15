@@ -34,3 +34,9 @@ __pycache__/
 *.app/
 *.dmg
 *.zip
+
+# Local learning database and exports
+*.sqlite
+*.sqlite-*
+*.cfbackup
+*.cfbackup.*.tmp

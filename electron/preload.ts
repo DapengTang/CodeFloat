@@ -1,12 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('codefloat', {
-  setSidebar: (collapsed: boolean, amount: number) => ipcRenderer.invoke('window:sidebar', collapsed, amount),
+  setSidebar: (collapsed: boolean, amount: number) =>
+    ipcRenderer.invoke('window:sidebar', collapsed, amount),
   setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke('window:setAlwaysOnTop', flag),
   setOpacityConfig: (cfg: { opacity: number; dimOnBlur: boolean }) =>
     ipcRenderer.invoke('window:setOpacityConfig', cfg),
   loadProblems: () => ipcRenderer.invoke('problems:load'),
   loadSolutions: () => ipcRenderer.invoke('problems:loadSolutions'),
+  initializeWorkspace: (state: unknown) => ipcRenderer.invoke('workspace:init', state),
+  exportBackup: (state: unknown) => ipcRenderer.invoke('workspace:export', state),
+  previewBackup: () => ipcRenderer.invoke('workspace:preview'),
+  confirmBackup: (confirm: boolean) => ipcRenderer.invoke('workspace:restore', confirm),
   loadWorkspace: () => ipcRenderer.invoke('workspace:load'),
   saveWorkspace: (state: unknown) => ipcRenderer.invoke('workspace:save', state),
   flushWorkspace: (state: unknown) => ipcRenderer.sendSync('workspace:flush', state),

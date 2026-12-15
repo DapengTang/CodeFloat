@@ -151,12 +151,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
       {/* Center: Unified Problem Picker (replaces 2 native <select> bars) */}
       {mode === 'problem' && currentProblem ? (
         <div className="cf-no-drag flex min-w-0 flex-1 items-center justify-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => onSwitchProblem(-1)}
-            title="上一题 (⌘[)"
-          >
+          <Button variant="ghost" size="icon-sm" onClick={() => onSwitchProblem(-1)} title="上一题 (⌘[)">
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
 
@@ -174,10 +169,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
                 title={`${currentProblem.category} · #${currentProblem.number} ${currentProblem.title}`}
               >
                 <span
-                  className={cn(
-                    'h-2 w-2 shrink-0 rounded-full',
-                    diffDotColor[currentProblem.difficulty]
-                  )}
+                  className={cn('h-2 w-2 shrink-0 rounded-full', diffDotColor[currentProblem.difficulty])}
                 />
                 <span className="truncate">
                   <span className="text-[var(--text-muted)]">#{currentProblem.number}</span>{' '}
@@ -276,9 +268,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
                             <span className="truncate">{p.title}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1">
-                            {starred && (
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            )}
+                            {starred && <Star className="h-3 w-3 fill-amber-400 text-amber-400" />}
                             {solved && <Check className="h-3.5 w-3.5 text-emerald-400" />}
                           </span>
                         </button>
@@ -295,12 +285,7 @@ export const Titlebar: React.FC<TitlebarProps> = ({
             </PopoverContent>
           </Popover>
 
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => onSwitchProblem(1)}
-            title="下一题 (⌘])"
-          >
+          <Button variant="ghost" size="icon-sm" onClick={() => onSwitchProblem(1)} title="下一题 (⌘])">
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -325,20 +310,15 @@ export const Titlebar: React.FC<TitlebarProps> = ({
           </>
         )}
 
-            <Button
-              variant={!sideCollapsed ? 'active' : 'ghost'}
-              size="icon-sm"
-              onClick={onToggleSide}
-              title={sideCollapsed ? '展开左栏' : '收起左栏'}
-            >
-              <PanelLeft className="h-3.5 w-3.5" />
-            </Button>
         <Button
-          variant="ghost"
+          variant={!sideCollapsed ? 'active' : 'ghost'}
           size="icon-sm"
-          onClick={onOpenSearch}
-          title="快速搜题 (⌘K)"
+          onClick={onToggleSide}
+          title={sideCollapsed ? '展开左栏' : '收起左栏'}
         >
+          <PanelLeft className="h-3.5 w-3.5" />
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={onOpenSearch} title="快速搜题 (⌘K)">
           <Search className="h-3.5 w-3.5" />
         </Button>
 

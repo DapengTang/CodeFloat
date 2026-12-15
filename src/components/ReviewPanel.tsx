@@ -43,11 +43,37 @@ export default function ReviewPanel({
   const [expanded, setExpanded] = useState('');
   const [query, setQuery] = useState('');
   const now = Date.now();
+  const [report, setReport] = useState<'all' | 'repeat' | 'ai'>('all');
+  const recent = useMemo(() => {
+    const byTopic = new Map<string, { total: number; wrong: number }>();
+    for (const p of problems) {
+      for (const h of records[p.id]?.history ?? []) {
+        if (h.at < Date.now() - 30 * 86400000) continue;
+        const stats = byTopic.get(p.category) ?? { total: 0, wrong: 0 };
+        stats.total++;
+        if (!h.passed) stats.wrong++;
+        byTopic.set(p.category, stats);
+      }
+    }
+    return [...byTopic.entries()].sort((a, b) => b[1].wrong / b[1].total - a[1].wrong / a[1].total);
+  }, [records, problems]);
   const tracked = useMemo(() => problems.filter((p) => records[p.id]), [problems, records]);
   const due = tracked.filter((p) => records[p.id].dueAt <= now);
   const mistakes = tracked.filter((p) => records[p.id].mistakes.length);
   const list = (tab === 'plan' ? [...tracked] : tab === 'mistakes' ? mistakes : [...problems])
-    .filter((p) => (p.number + ' ' + p.title + ' ' + p.category).includes(query.trim()))
+    .filter((p) => {
+      const history = records[p.id]?.history ?? [];
+      if (
+        tab === 'stats' &&
+        report === 'repeat' &&
+        (history.length < 3 || history.some((h) => h.passed && !h.assisted))
+      )
+        return false;
+      if (tab === 'stats' && report === 'ai' && !history.some((h) => h.passed && h.assisted)) return false;
+      return [p.number, p.title, p.category]
+        .join(' ')
+        .includes(query.trim());
+    })
     .sort((a, b) =>
       tab === 'plan'
         ? records[a.id].dueAt - records[b.id].dueAt
@@ -153,12 +179,41 @@ export default function ReviewPanel({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        {tab === 'stats' && (
+          <div className="mx-4 mt-2 flex shrink-0 flex-col gap-2">
+            <SegmentedControl
+              size="xs"
+              value={report}
+              onChange={setReport}
+              options={[
+                { value: 'all', label: '全部' },
+                { value: 'repeat', label: '≥3 次未独立通过' },
+                { value: 'ai', label: '用过 AI 后通过' },
+              ]}
+            />
+            {!!recent.length && (
+              <div className="flex flex-wrap items-center gap-1 text-xs">
+                近 30 天错误率
+                {recent.slice(0, 3).map(([category, r]) => (
+                  <Button
+                    key={category}
+                    size="xs"
+                    variant="subtle"
+                    onClick={() => setQuery(query === category ? '' : category)}
+                  >
+                    {category} {Math.round((100 * r.wrong) / r.total)}%（{r.wrong}/{r.total}）
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <p className="shrink-0 px-4 py-2 text-[11px] text-[var(--text-muted)]">
           {tab === 'plan'
             ? '数字表示已到期题数。间隔为 1、3、7、14、30 天，答错或点「再练」后次日复习。'
             : tab === 'mistakes'
               ? '每题保留最近 3 份不同的错误代码。展开查看失败用例和当时的代码。'
-              : '统计本机判题记录。手动标记、导入、直接运行和中途停止均不计次。'}
+              : '从 v1.1 起记录。独立通过指本次判题前，当前会话自上次判题以来该草稿没有收到应用内 AI 的解答。'}
         </p>
         <div className="min-h-0 overflow-y-auto border-t border-[var(--border-subtle)] px-4 pb-3">
           {!list.length && (
@@ -167,7 +222,9 @@ export default function ReviewPanel({
                 ? '没有匹配记录'
                 : tab === 'plan'
                   ? '完成一次判题后，这里会显示复习日期。'
-                  : '还没有错题记录。'}
+                  : tab === 'stats'
+                    ? '暂无符合条件的记录'
+                    : '还没有错题记录。'}
             </div>
           )}
           {list.map((p) => {

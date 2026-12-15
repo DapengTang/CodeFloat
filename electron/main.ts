@@ -10,26 +10,12 @@ import {
   screen,
 } from 'electron';
 import { registerExecution } from './execution';
-import { randomUUID } from 'crypto';
+import { closeStore, getStore, LearningStore } from './learningStore';
 import * as fs from 'fs';
 import * as path from 'path';
-import {
-  loadAiConfig,
-  loadStyleProfile,
-  runAiAnalyze,
-  saveAiConfig,
-  saveStyleProfile,
-} from './aiService';
-import {
-  loadLeetCodeConfig,
-  saveLeetCodeConfig,
-  syncLeetCodeHot100,
-} from './leetcodeSync';
-import {
-  exportAndSyncReviewPage,
-  loadReviewSyncConfig,
-  saveReviewSyncConfig,
-} from './reviewExport';
+import { loadAiConfig, loadStyleProfile, runAiAnalyze, saveAiConfig, saveStyleProfile } from './aiService';
+import { loadLeetCodeConfig, saveLeetCodeConfig, syncLeetCodeHot100 } from './leetcodeSync';
+import { exportAndSyncReviewPage, loadReviewSyncConfig, saveReviewSyncConfig } from './reviewExport';
 import {
   createFeishuReviewDoc,
   loadFeishuSyncConfig,
@@ -55,21 +41,8 @@ function getStateFilePath(): string {
   return path.join(app.getPath('userData'), 'state.json');
 }
 
-function getWorkspaceFilePath(): string {
-  return path.join(app.getPath('userData'), 'workspace.json');
-}
-
-function saveWorkspace(state: unknown): boolean {
-  const target = getWorkspaceFilePath();
-  const temp = target + '.' + randomUUID() + '.tmp';
-  try {
-    fs.writeFileSync(temp, JSON.stringify(state), { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
-    fs.renameSync(temp, target);
-    return true;
-  } catch {
-    try { fs.unlinkSync(temp); } catch { /* no temporary file to remove */ }
-    return false;
-  }
+function store() {
+  return getStore(app.getPath('userData'));
 }
 
 function getHistoryFilePath(): string {
@@ -93,11 +66,7 @@ function loadSavedState(): void {
 
 function persistState(): void {
   try {
-    fs.writeFileSync(
-      getStateFilePath(),
-      JSON.stringify({ lastSaveDir, defaultSaveDir }, null, 2),
-      'utf-8'
-    );
+    fs.writeFileSync(getStateFilePath(), JSON.stringify({ lastSaveDir, defaultSaveDir }, null, 2), 'utf-8');
   } catch {
     // Ignore write failures
   }
@@ -123,11 +92,7 @@ function createWindow(): void {
     minWidth: 440,
     minHeight: 460,
     title: 'CodeFloat',
-    icon: path.join(
-      RESOURCE_ROOT,
-      'assets',
-      process.platform === 'win32' ? 'icon.ico' : 'icon.png'
-    ),
+    icon: path.join(RESOURCE_ROOT, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: process.platform === 'darwin' ? { x: 12, y: 12 } : undefined,
     backgroundColor: '#0d0e11',
@@ -147,7 +112,7 @@ function createWindow(): void {
   }
 
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  mainWindow.webContents.on('will-navigate', event => event.preventDefault());
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
 
   mainWindow.on('blur', () => {
     if (mainWindow && dimOnBlurEnabled) {
@@ -226,7 +191,10 @@ function formatSavedContent(req: {
   return parts.join('\n');
 }
 
-function extractFromOpenedFile(filePath: string, raw: string): {
+function extractFromOpenedFile(
+  filePath: string,
+  raw: string
+): {
   code: string;
   problemId: string | null;
   format: 'py' | 'md';
@@ -284,21 +252,18 @@ function registerIpcHandlers(): void {
     return false;
   });
 
-  ipcMain.handle(
-    'window:setOpacityConfig',
-    (_event, cfg: { opacity: number; dimOnBlur: boolean }) => {
-      activeOpacity = Math.max(0.35, Math.min(1.0, Number(cfg.opacity) || 1.0));
-      dimOnBlurEnabled = Boolean(cfg.dimOnBlur);
-      if (mainWindow) {
-        if (!mainWindow.isFocused() && dimOnBlurEnabled) {
-          mainWindow.setOpacity(Math.max(0.35, Math.min(activeOpacity, 0.55)));
-        } else {
-          mainWindow.setOpacity(activeOpacity);
-        }
+  ipcMain.handle('window:setOpacityConfig', (_event, cfg: { opacity: number; dimOnBlur: boolean }) => {
+    activeOpacity = Math.max(0.35, Math.min(1.0, Number(cfg.opacity) || 1.0));
+    dimOnBlurEnabled = Boolean(cfg.dimOnBlur);
+    if (mainWindow) {
+      if (!mainWindow.isFocused() && dimOnBlurEnabled) {
+        mainWindow.setOpacity(Math.max(0.35, Math.min(activeOpacity, 0.55)));
+      } else {
+        mainWindow.setOpacity(activeOpacity);
       }
-      return { opacity: activeOpacity, dimOnBlur: dimOnBlurEnabled };
     }
-  );
+    return { opacity: activeOpacity, dimOnBlur: dimOnBlurEnabled };
+  });
 
   ipcMain.handle('problems:load', () => {
     const raw = fs.readFileSync(HOT100_PATH, 'utf-8');
@@ -314,18 +279,61 @@ function registerIpcHandlers(): void {
     }
   });
 
+  let restoring = false;
+  let pending: ReturnType<LearningStore['readBackup']> | undefined;
   ipcMain.handle('workspace:load', () => {
-    try {
-      return JSON.parse(fs.readFileSync(getWorkspaceFilePath(), 'utf-8'));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-      throw error;
-    }
+    restoring = false;
+    pending = undefined;
+    return store().load();
   });
-
+  ipcMain.handle('workspace:init', (_event, state) => store().initialize(state));
+  function saveWorkspace(state: unknown) {
+    // During reload, a pending debounce or beforeunload must not revert the restore.
+    if (restoring) return true;
+    try {
+      store().save(state);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   ipcMain.handle('workspace:save', (_event, state: unknown) => saveWorkspace(state));
   ipcMain.on('workspace:flush', (event, state: unknown) => {
     event.returnValue = saveWorkspace(state);
+  });
+
+  const filters = [{ name: 'CodeFloat 学习备份', extensions: ['cfbackup'] }];
+  ipcMain.handle('workspace:export', async (_event, state) => {
+    const choice = await dialog.showSaveDialog(mainWindow!, {
+      title: '导出学习数据',
+      filters,
+      defaultPath: path.join(
+        app.getPath('documents'),
+        'CodeFloat-' + new Date().toISOString().slice(0, 10) + '.cfbackup'
+      ),
+    });
+    if (choice.canceled || !choice.filePath) return false;
+    store().exportFile(choice.filePath, state);
+    return true;
+  });
+  ipcMain.handle('workspace:preview', async () => {
+    pending = undefined;
+    const choice = await dialog.showOpenDialog(mainWindow!, {
+      title: '选择要恢复的备份',
+      filters,
+      properties: ['openFile'],
+    });
+    if (choice.canceled || !choice.filePaths.length) return null;
+    pending = store().readBackup(choice.filePaths[0]);
+    return { workspace: pending.workspace };
+  });
+  ipcMain.handle('workspace:restore', (_event, confirm: boolean) => {
+    const data = pending;
+    pending = undefined;
+    if (!confirm || !data) return false;
+    store().restore(data);
+    restoring = true;
+    return true;
   });
 
   ipcMain.handle('ai:getConfig', () => {
@@ -333,9 +341,7 @@ function registerIpcHandlers(): void {
     return { baseUrl, model, apiKey: '', hasKey: !!apiKey };
   });
   ipcMain.handle('ai:saveConfig', (_event, cfg) => saveAiConfig(app.getPath('userData'), cfg));
-  ipcMain.handle('ai:getStyleProfile', () =>
-    loadStyleProfile(app.getPath('userData'), RESOURCE_ROOT)
-  );
+  ipcMain.handle('ai:getStyleProfile', () => loadStyleProfile(app.getPath('userData'), RESOURCE_ROOT));
   ipcMain.handle('ai:saveStyleProfile', (_event, text: string) =>
     saveStyleProfile(app.getPath('userData'), text)
   );
@@ -345,17 +351,11 @@ function registerIpcHandlers(): void {
     const { site, sessionCookie } = loadLeetCodeConfig(app.getPath('userData'));
     return { site, sessionCookie: '', hasSession: !!sessionCookie };
   });
-  ipcMain.handle('leetcode:saveConfig', (_event, cfg) =>
-    saveLeetCodeConfig(app.getPath('userData'), cfg)
-  );
-  ipcMain.handle('leetcode:sync', () =>
-    syncLeetCodeHot100(app.getPath('userData'), HOT100_PATH)
-  );
+  ipcMain.handle('leetcode:saveConfig', (_event, cfg) => saveLeetCodeConfig(app.getPath('userData'), cfg));
+  ipcMain.handle('leetcode:sync', () => syncLeetCodeHot100(app.getPath('userData'), HOT100_PATH));
 
   ipcMain.handle('review:getConfig', () => loadReviewSyncConfig(app.getPath('userData')));
-  ipcMain.handle('review:saveConfig', (_event, cfg) =>
-    saveReviewSyncConfig(app.getPath('userData'), cfg)
-  );
+  ipcMain.handle('review:saveConfig', (_event, cfg) => saveReviewSyncConfig(app.getPath('userData'), cfg));
   ipcMain.handle('review:pickDir', async () => {
     const cur = loadReviewSyncConfig(app.getPath('userData'));
     const res = await dialog.showOpenDialog(mainWindow!, {
@@ -381,9 +381,7 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('feishu:getConfig', () => loadFeishuSyncConfig(app.getPath('userData')));
-  ipcMain.handle('feishu:saveConfig', (_event, cfg) =>
-    saveFeishuSyncConfig(app.getPath('userData'), cfg)
-  );
+  ipcMain.handle('feishu:saveConfig', (_event, cfg) => saveFeishuSyncConfig(app.getPath('userData'), cfg));
   ipcMain.handle('feishu:createDoc', () => createFeishuReviewDoc(app.getPath('userData')));
   ipcMain.handle('feishu:sync', (_event, payload) =>
     syncToFeishuDoc(
@@ -589,6 +587,7 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  closeStore();
 });
 
 app.on('window-all-closed', () => {

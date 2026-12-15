@@ -33,6 +33,10 @@ interface CodeFloatHostApi {
   }>;
   loadProblems(): Promise<ProblemPack>;
   loadSolutions(): Promise<Record<string, ReferenceSolution>>;
+  initializeWorkspace(state: WorkspaceState): Promise<void>;
+  exportBackup(state: WorkspaceState): Promise<boolean>;
+  previewBackup(): Promise<{ workspace: WorkspaceState } | null>;
+  confirmBackup(confirm: boolean): Promise<boolean>;
   loadWorkspace(): Promise<WorkspaceState>;
   saveWorkspace(state: WorkspaceState): Promise<boolean>;
   flushWorkspace(state: WorkspaceState): boolean;
@@ -107,10 +111,13 @@ function getHost(): CodeFloatHostApi {
 export const bridge = {
   setSidebar: (collapsed: boolean, amount: number) => getHost().setSidebar(collapsed, amount),
   setAlwaysOnTop: (flag: boolean) => getHost().setAlwaysOnTop(flag),
-  setOpacityConfig: (cfg: { opacity: number; dimOnBlur: boolean }) =>
-    getHost().setOpacityConfig(cfg),
+  setOpacityConfig: (cfg: { opacity: number; dimOnBlur: boolean }) => getHost().setOpacityConfig(cfg),
   loadProblems: () => getHost().loadProblems(),
   loadSolutions: () => getHost().loadSolutions(),
+  initializeWorkspace: (state: WorkspaceState) => getHost().initializeWorkspace(state),
+  exportBackup: (state: WorkspaceState) => getHost().exportBackup(state),
+  previewBackup: () => getHost().previewBackup(),
+  confirmBackup: (confirm: boolean) => getHost().confirmBackup(confirm),
   loadWorkspace: () => getHost().loadWorkspace(),
   saveWorkspace: (state: WorkspaceState) => getHost().saveWorkspace(state),
   flushWorkspace: (state: WorkspaceState) => getHost().flushWorkspace(state),

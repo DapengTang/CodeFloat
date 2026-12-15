@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { CodeStyleMode, ExecutionResult, PracticeRecord, Problem } from '../types';
 import type { UpdateWorkspace } from './useWorkspace';
 
@@ -16,7 +16,8 @@ export function recordAttempt(
   code: string,
   style: CodeStyleMode,
   now: number,
-  timedSeconds?: number
+  timedSeconds?: number,
+  assisted = false
 ): PracticeRecord {
   const passed = !!result.summary?.allPassed;
   // Repeated submits before the due date should not skip multiple review stages.
@@ -40,6 +41,7 @@ export function recordAttempt(
     expected: failed?.expectedDisplay.slice(0, 2000),
   };
   return {
+    history: [...(prev?.history ?? []), { at: now, passed, assisted, style }],
     attempts: (prev?.attempts ?? 0) + 1,
     passes: (prev?.passes ?? 0) + Number(passed),
     firstPassedAt: prev?.firstPassedAt ?? (passed ? now : undefined),
@@ -58,16 +60,21 @@ export function elapsedSeconds(timer: Timer, now: number) {
 }
 
 export function useReview(update: UpdateWorkspace) {
+  const helped = useRef(new Set<string>());
+  const markHelp = (draft: string) => {
+    if (!draft.startsWith('free')) helped.current.add(draft);
+  };
   const [reviewOpen, setReviewOpen] = useState(false);
   const [timer, setTimer] = useState<Timer | null>(null);
   const onJudge = useCallback(
     (p: Problem, code: string, style: CodeStyleMode, res: ExecutionResult) => {
       if (res.stopped || (!res.summary && !res.timedOut)) return;
       const now = Date.now();
+      const assisted = helped.current.delete(p.id + ':' + style);
       const timed = timer?.id === p.id ? elapsedSeconds(timer, now) : undefined;
       update('practice', (prev) => ({
         ...prev,
-        [p.id]: recordAttempt(prev[p.id], res, code, style, now, timed),
+        [p.id]: recordAttempt(prev[p.id], res, code, style, now, timed, assisted),
       }));
       if (res.summary?.allPassed) {
         update('solvedIds', (prior) => (prior.includes(p.id) ? prior : [...prior, p.id]));
@@ -97,5 +104,5 @@ export function useReview(update: UpdateWorkspace) {
           : { ...t, elapsed: t.elapsed + now - t.start, start: null })
     );
   }
-  return { reviewOpen, setReviewOpen, timer, setTimer, toggleTimer, grade, onJudge };
+  return { markHelp, reviewOpen, setReviewOpen, timer, setTimer, toggleTimer, grade, onJudge };
 }

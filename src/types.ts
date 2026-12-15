@@ -131,6 +131,7 @@ export interface Mistake {
   actual?: string;
 }
 export interface PracticeRecord {
+  history?: { at: number; passed: boolean; assisted: boolean; style: CodeStyleMode }[];
   attempts: number;
   passes: number;
   lastAt: number;

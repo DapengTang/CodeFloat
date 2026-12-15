@@ -98,6 +98,15 @@ export function restoreWorkspace(saved: WorkspaceState, pack: ProblemPack | null
         r.level <= 4 &&
         Number.isFinite(r.lastAt) &&
         typeof r.lastPassed === 'boolean' &&
+        (r.history === undefined ||
+          (Array.isArray(r.history) &&
+            r.history.every(
+              (h) =>
+                Number.isFinite(h?.at) &&
+                typeof h.passed === 'boolean' &&
+                typeof h.assisted === 'boolean' &&
+                ['class', 'acm'].includes(h.style)
+            ))) &&
         Array.isArray(r.mistakes) &&
         r.mistakes.every((m) => typeof m?.code === 'string' && typeof m.reason === 'string')
     ) ||
@@ -126,7 +135,11 @@ export function restoreWorkspace(saved: WorkspaceState, pack: ProblemPack | null
     ws.lastProblemId = pack.problems[0]?.id ?? '';
   }
   if (!pack || ws.lastMode !== 'problem') ws.lastMode = 'free';
-  if (typeof ws.lastCategory !== 'string') ws.lastCategory = defaults.lastCategory;
+  if (
+    typeof ws.lastCategory !== 'string' ||
+    (pack && !pack.problems.some((p) => p.category === ws.lastCategory))
+  )
+    ws.lastCategory = defaults.lastCategory;
   if (!['system', 'dark', 'light'].includes(ws.theme)) ws.theme = defaults.theme;
   if (!['standard', 'zen', 'vscode'].includes(ws.viewStyle)) ws.viewStyle = defaults.viewStyle;
   if (ws.lastStealthStyle !== 'zen') ws.lastStealthStyle = 'vscode';
@@ -160,12 +173,15 @@ export function useWorkspace() {
       setPack(loaded);
       try {
         if (drafts.status === 'rejected') throw drafts.reason;
+        if (!loaded) throw new Error('题库读取失败');
         const restored = restoreWorkspace(drafts.value, loaded);
+        await bridge.initializeWorkspace(restored);
+        if (!active) return;
         saved.current = restored;
         setWorkspace(restored);
-        if (!loaded) throw new Error('题库读取失败');
         setStatus('ready');
       } catch {
+        if (!active) return;
         setStatus('read-error');
         setWarning(
           (loaded ? '工作区读取失败' : '本地数据读取失败') +

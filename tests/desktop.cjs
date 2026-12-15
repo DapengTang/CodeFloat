@@ -11,6 +11,11 @@ if (process.versions.electron) {
   app.setPath('sessionData', profile);
   globalShortcut.register = () => true;
   dialog.showMessageBoxSync = () => 1; // Discard only the synthetic profile on test shutdown.
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(profile, 'study.cfbackup') });
+  dialog.showOpenDialog = async () => ({
+    canceled: false,
+    filePaths: [path.join(profile, 'study.cfbackup')],
+  });
   globalThis.chatRequests = [];
   globalThis.fetch = async (_url, req) => {
     const { messages } = JSON.parse(req.body);
@@ -442,7 +447,11 @@ async function exercise(page, desktop, profile) {
   await waitCode('print(1234)');
   await click('输入三');
   assert.equal(await page.locator('textarea').first().inputValue(), 'three');
-  const ws = JSON.parse(fs.readFileSync(path.join(profile, 'workspace.json'), 'utf8'));
+  const ws = await page.evaluate(() => window.codefloat.loadWorkspace());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(profile, 'workspace.json'), 'utf8')), {
+    freeCode: 'print(10)',
+  });
+  assert.equal(ws.practice['1'].history.length, 2);
   assert(!JSON.stringify(ws).includes('另一份草稿'));
   assert(!JSON.stringify(ws).includes('模拟回复'));
   assert.equal(ws.practice['1'].attempts, 2);
@@ -460,16 +469,50 @@ async function exercise(page, desktop, profile) {
   await shortcut('Shift+r');
   await page.getByRole('dialog').waitFor();
   await page.keyboard.press('Escape');
+  await click('草稿 2');
+  await waitCode('print(1234)');
   await delay(750);
-  const workspacePath = path.join(profile, 'workspace.json');
-  fs.writeFileSync(workspacePath, '{broken');
+  await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(990, 740));
+  assert.equal(await page.getByRole('button', { name: '面经题库' }).count(), 0);
+  assert.equal(await page.evaluate(() => typeof window.codefloat.listInterviews), 'undefined');
+  await shortcut('Shift+m');
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await click('题单');
+  await page.getByText('1/100', { exact: true }).first().waitFor();
+  const settings = async () => {
+    await shortcut(',');
+    await click('题单与文件');
+  };
+  await settings();
+  await click('导出学习备份');
+  await text('已导出学习备份');
+  const backup = path.join(profile, 'study.cfbackup');
+  const bytes = fs.readFileSync(backup, 'utf8');
+  const info = JSON.parse(bytes);
+  assert(!('interviews' in info.data));
+  assert.equal(info.data.workspace.practice['1'].passes, 1);
+  assert(!bytes.includes('localhost:11434'));
+  assert(!bytes.includes('模拟回复'));
+  await page.keyboard.press('Escape');
+  await click('自由');
+  await edit('print(777)');
+  await settings();
+  fs.writeFileSync(backup, bytes.replace('print(1234)', 'print(9876)'));
+  await click('恢复备份');
+  await page.getByText(/校验失败/).waitFor();
+  assert.equal(await code(), 'print(777)');
+  fs.writeFileSync(backup, bytes);
+  await click('恢复备份');
+  await click('取消恢复');
+  assert.equal(await code(), 'print(777)');
+  await click('恢复备份');
+  await click('确认替换并恢复');
+  await page.getByText('1/100', { exact: true }).first().waitFor();
+  await click('自由');
+  await waitCode('print(1234)');
+  await edit('print(999)');
   await page.reload();
-  await page.getByRole('alert').filter({ hasText: '暂停自动保存' }).waitFor();
-  await edit('print(1)');
-  await delay(750);
-  assert.equal(fs.readFileSync(workspacePath, 'utf8'), '{broken');
-  // This last scenario deliberately has unsaved edits and a malformed profile.
-  // Dispose the synthetic window without the native quit confirmation racing Playwright.
-  await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].destroy());
-  console.log('OK shortcuts and protection against overwriting a damaged workspace');
+  await waitCode('print(999)');
+  assert.equal(fs.readFileSync(backup, 'utf8'), bytes);
+  console.log('OK backup export, corrupted data rejection, cancellation, restore and reload');
 }

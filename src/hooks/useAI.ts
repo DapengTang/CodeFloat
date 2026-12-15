@@ -42,7 +42,12 @@ export function matchingHistory(turns: Turn[], scope: Scope, quote?: CodeQuote):
   return history;
 }
 
-function useDraftChat(draftKey: string, activeCode: string, showChat: () => void) {
+function useDraftChat(
+  draftKey: string,
+  activeCode: string,
+  showChat: () => void,
+  markHelp: (key: string) => void
+) {
   const [threads, setThreads] = useState<Record<string, Thread>>({});
   const thread = threads[draftKey] ?? emptyThread;
   const [target, setTarget] = useState<{ key: string; selected: CodeQuote | null; scope: Scope }>();
@@ -93,7 +98,10 @@ function useDraftChat(draftKey: string, activeCode: string, showChat: () => void
         history: thread.followUp ? history : [],
       });
       if (!response.ok || !response.content) error = response.error || '模型没有返回内容，请重试。';
-      else answer = response.content;
+      else {
+        answer = response.content;
+        markHelp(draftKey);
+      }
     } catch (err) {
       error = String(err);
     }
@@ -143,7 +151,8 @@ export function useAI(
   draftKey: string,
   activeCode: string,
   showToast: (msg: string) => void,
-  { diagnostics, result, stale, setActiveTab, setResultCollapsed }: ReturnType<typeof useExecution>
+  { diagnostics, result, stale, setActiveTab, setResultCollapsed }: ReturnType<typeof useExecution>,
+  markHelp: (key: string) => void
 ) {
   const { lastMode: mode, mySolutions, reviewNotes, acCodes, codeStyle } = workspace;
   const [aiConfigMsg, setAiConfigMsg] = useState('');
@@ -185,12 +194,17 @@ export function useAI(
 
   const aiResponse =
     aiReply?.draftKey === draftKey && aiReply.code === activeCode ? aiReply.response : null;
-  const chat = useDraftChat(draftKey, activeCode, () => {
-    setEditingStyle(false);
-    setAiReply(null);
-    setResultCollapsed(false);
-    setActiveTab('ai');
-  });
+  const chat = useDraftChat(
+    draftKey,
+    activeCode,
+    () => {
+      setEditingStyle(false);
+      setAiReply(null);
+      setResultCollapsed(false);
+      setActiveTab('ai');
+    },
+    markHelp
+  );
 
   const handleSaveAiConfig = async () => {
     try {
@@ -226,6 +240,7 @@ export function useAI(
         styleProfile,
         codeStyle,
       });
+      if (res.ok && action !== 'summarize_style') markHelp(draftKey);
       setAiReply({ draftKey, code: activeCode, response: res });
       if (res.ok && res.updatedStyleProfile) {
         setStyleProfile(res.updatedStyleProfile);

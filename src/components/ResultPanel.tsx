@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  BookOpen,
-  CheckCircle2,
-  Copy,
-  History,
-  Sparkles,
-  Wand2,
-  XCircle,
-} from 'lucide-react';
+import { BookOpen, CheckCircle2, Copy, History, Sparkles, Wand2, XCircle } from 'lucide-react';
 import type {
   AiAction,
   AiAnalyzeResponse,
@@ -129,38 +121,64 @@ export const ResultPanel: React.FC<ResultPanelProps> = (props) => {
 
   return (
     <section className="cf-side flex h-full min-w-0 flex-col overflow-hidden bg-[var(--bg-panel)]">
-      <nav aria-label="左栏视图" className="cf-side-tabs flex h-[34px] shrink-0 items-center border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2">
+      <nav
+        aria-label="左栏视图"
+        className="cf-side-tabs flex h-[34px] shrink-0 items-center border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2"
+      >
         {mode === 'problem' && (
           <>
-            <button type="button" className={tabClass('statement')} onClick={() => onSelectTab('statement')}>
-              <BookOpen size={13} />题面
+            <button
+              type="button"
+              className={tabClass('statement')}
+              onClick={() => onSelectTab('statement')}
+            >
+              <BookOpen size={13} />
+              题面
             </button>
-            <button type="button" className={tabClass('solution')} onClick={() => onSelectTab('solution')}>题解</button>
+            <button type="button" className={tabClass('solution')} onClick={() => onSelectTab('solution')}>
+              题解
+            </button>
           </>
         )}
         <button type="button" className={tabClass('output')} onClick={() => onSelectTab('output')}>
           输出
           {syntaxCount + runtimeCount + warningCount > 0 && (
-            <span className="cf-side-count text-[var(--amber)]">{syntaxCount + runtimeCount + warningCount}</span>
+            <span className="cf-side-count text-[var(--amber)]">
+              {syntaxCount + runtimeCount + warningCount}
+            </span>
           )}
         </button>
         {mode === 'problem' && (
           <button type="button" className={tabClass('compare')} onClick={() => onSelectTab('compare')}>
             结果
             {result?.summary && !stale && (
-              <span className={cn('cf-side-count',result.summary.allPassed ? 'text-[var(--green-text)]':'text-[var(--red-text)]')}>
+              <span
+                className={cn(
+                  'cf-side-count',
+                  result.summary.allPassed ? 'text-[var(--green-text)]' : 'text-[var(--red-text)]'
+                )}
+              >
                 {result.summary.passed}/{result.summary.total}
               </span>
             )}
           </button>
         )}
-        <button type="button" className={tabClass('ai')} onClick={() => onSelectTab('ai')} aria-label="AI 分析">
-          <Sparkles size={13}/>AI<span className="cf-side-label">分析</span>
+        <button
+          type="button"
+          className={tabClass('ai')}
+          onClick={() => onSelectTab('ai')}
+          aria-label="AI 分析"
+        >
+          <Sparkles size={13} />
+          AI<span className="cf-side-label">分析</span>
         </button>
       </nav>
       {onUndoFill && (
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1 text-xs text-[var(--text-secondary)]">
-          已填入编辑器<Button variant="subtle" size="xs" onClick={onUndoFill}>撤回填入</Button>
+          已填入编辑器
+          <Button variant="subtle" size="xs" onClick={onUndoFill}>
+            撤回填入
+          </Button>
         </div>
       )}
       {stale && (activeTab === 'output' || activeTab === 'compare') && (
@@ -171,8 +189,13 @@ export const ResultPanel: React.FC<ResultPanelProps> = (props) => {
       {activeTab === 'statement' && currentProblem ? (
         <ProblemDrawer key={currentProblem.id} problem={currentProblem} />
       ) : (
-        <div key={activeTab} className={cn('flex min-h-0 flex-1 flex-col',
-          activeTab === 'ai' ? 'overflow-hidden' : 'gap-2.5 overflow-y-auto p-3')}>
+        <div
+          key={activeTab}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col',
+            activeTab === 'ai' ? 'overflow-hidden' : 'gap-2.5 overflow-y-auto p-3'
+          )}
+        >
           {/* OUTPUT TAB */}
           {activeTab === 'output' && (
             <>

@@ -291,3 +291,144 @@ test('free questions exclude preset context and do not force a code-review forma
   assert(quoted[1].content.endsWith('4 |     print(x)'));
   assert(!JSON.stringify(quoted).includes('PRIVATE'));
 });
+
+const { LearningStore } = require('../electron/learningStore.ts');
+function fixtureStore(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codefloat-sqlite-'));
+  const db = new LearningStore(dir);
+  try {
+    fn(db, dir);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+test('SQLite initializes once, preserves legacy files and rejects corrupt JSON before importing', () => {
+  fixtureStore((db, dir) => {
+    const legacy = path.join(dir, 'workspace.json');
+    fs.writeFileSync(legacy, '{broken');
+    assert.throws(() => db.load());
+    assert.equal(fs.readFileSync(legacy, 'utf8'), '{broken');
+    const data = JSON.stringify({
+      freeCode: 'print(1)',
+      problemCodes: { 1: 'draft' },
+      reviewNotes: { 1: 'note' },
+    });
+    fs.writeFileSync(legacy, data);
+    fs.writeFileSync(path.join(dir, 'style-profile.md'), 'profile');
+    const ws = restoreWorkspace(db.load(), pack);
+    db.initialize(ws);
+    assert.equal(db.load().problemCodes['1:acm'], 'draft');
+    assert.equal(fs.readFileSync(legacy, 'utf8'), data);
+    db.saveProfile('new profile');
+    db.save({ ...ws, reviewNotes: { 1: 'new note' } });
+    db.initialize(ws);
+    assert.equal(db.load().reviewNotes['1'], 'new note');
+    assert.equal(db.profile(), 'new profile');
+    assert.equal(fs.readFileSync(path.join(dir, 'style-profile.md'), 'utf8'), 'profile');
+    assert.equal(fs.readFileSync(legacy, 'utf8'), data);
+    const query = require('node:child_process').execFileSync(
+      process.platform === 'win32' ? 'python' : 'python3',
+      ['-B', 'scripts/review-helper.py', 'query', '两数之和'],
+      { encoding: 'utf8', env: { ...process.env, CODEFLOAT_DATA_DIR: dir } }
+    );
+    assert(query.includes('new note'));
+  });
+});
+
+test('backup includes personal cases, review history and profile without credentials', () => {
+  fixtureStore((db, dir) => {
+    const event = recordAttempt(undefined, right, 'foo', 'class', now, 3, true);
+    const ws = restoreWorkspace(
+      {
+        solvedIds: ['1'],
+        practice: { 1: event },
+        savedCases: { free: [{ name: 'zero', input: '0' }] },
+        starredIds: ['1'],
+        acCodes: { 1: 'code' },
+        reviewNotes: { 1: 'note' },
+        mySolutions: { 1: 'solution' },
+        apiKey: 'PRIVATE',
+      },
+      pack
+    );
+    db.initialize(ws);
+    db.saveProfile('personal');
+    const backup = path.join(dir, 'copy.cfbackup');
+    fs.writeFileSync(path.join(dir, 'leetcode-config.json'), 'PRIVATE');
+    db.exportFile(backup, ws);
+    assert(!fs.readFileSync(backup, 'utf8').includes('PRIVATE'));
+    const original = db.load();
+    assert.equal(original.practice['1'].history[0].assisted, true);
+    db.save({ ...ws, practice: {}, savedCases: {}, solvedIds: [] });
+    db.saveProfile('changed');
+    db.restore(db.readBackup(backup));
+    assert.deepEqual(db.load(), original);
+    assert.equal(db.profile(), 'personal');
+    assert.equal(fs.readFileSync(path.join(dir, 'leetcode-config.json'), 'utf8'), 'PRIVATE');
+    const copy = db.readBackup(backup);
+    delete copy.workspace.freeDrafts;
+    assert.throws(() => db.restore(copy), /工作区缺少必要数据/);
+    assert.deepEqual(db.load(), original);
+    assert.equal(db.profile(), 'personal');
+    fs.writeFileSync(backup, fs.readFileSync(backup, 'utf8').replace('personal', 'broken'));
+    assert.throws(() => db.readBackup(backup), /校验失败/);
+    assert.deepEqual(db.load(), original);
+  });
+});
+
+test('retired v1.1.0 data stays on disk but is hidden from stats and new exports', () => {
+  fixtureStore((db, dir) => {
+    const ws = restoreWorkspace({ solvedIds: ['1'], starredIds: ['1'] }, pack);
+    db.initialize(ws);
+    const sql = new (require('node:sqlite').DatabaseSync)(path.join(dir, 'learning.sqlite'));
+    try {
+      const id = 'local-sample';
+      sql.exec(
+        "CREATE TABLE interviews(id TEXT,raw TEXT); INSERT INTO interviews VALUES('local-sample','private'); INSERT INTO attempts VALUES('local-sample',0,10,1,0,'class')"
+      );
+      sql
+        .prepare('INSERT INTO records VALUES(?,?,?)')
+        .run('problemCodes', id + ':class', JSON.stringify('private'));
+      sql.prepare('INSERT INTO records VALUES(?,?,?)').run('practice', id, '{}');
+      const settings = JSON.parse(sql.prepare("SELECT value FROM meta WHERE name='settings'").get().value);
+      settings.solvedIds.push(id);
+      settings.starredIds.push(id);
+      settings.lastProblemId = id;
+      settings.lastCategory = 'private';
+      sql.prepare("UPDATE meta SET value=? WHERE name='settings'").run(JSON.stringify(settings));
+      const visible = db.load();
+      assert.deepEqual(visible.solvedIds, ['1']);
+      assert.deepEqual(visible.starredIds, ['1']);
+      assert(!JSON.stringify(visible).includes(id));
+      assert.equal(visible.lastCategory, 'ALL');
+      db.save(visible);
+      const target = path.join(dir, 'test.cfbackup');
+      db.exportFile(target, visible);
+      const raw = fs.readFileSync(target, 'utf8');
+      assert(!raw.includes('private') && !raw.includes('interviews'));
+      const legacy = JSON.parse(raw);
+      legacy.version = 1;
+      legacy.data.interviews = [{ id, raw: 'private' }];
+      legacy.data.workspace.solvedIds.push(id);
+      legacy.data.workspace.problemCodes[id + ':class'] = 'private';
+      legacy.sha256 = require('node:crypto')
+        .createHash('sha256')
+        .update(JSON.stringify(legacy.data))
+        .digest('hex');
+      fs.writeFileSync(target, JSON.stringify(legacy));
+      db.restore(db.readBackup(target));
+      assert.deepEqual(db.load(), visible);
+      assert.equal(sql.prepare('SELECT raw FROM interviews').get().raw, 'private');
+      assert.equal(sql.prepare('SELECT count(*) n FROM attempts').get().n, 1);
+      assert.equal(sql.prepare('SELECT count(*) n FROM records').get().n, 2);
+      assert(
+        JSON.parse(
+          sql.prepare("SELECT value FROM meta WHERE name='settings'").get().value
+        ).solvedIds.includes(id)
+      );
+    } finally {
+      sql.close();
+    }
+  });
+});

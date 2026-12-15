@@ -1,12 +1,12 @@
 {
   "name": "codefloat",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "license": "MIT",
   "author": "CodeFloat Contributors",
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.16"
   },
   "description": "A floating Python scratchpad for local algorithm practice, test cases, and spaced review.",
   "main": "dist-electron/main.js",

@@ -98,13 +98,23 @@ export function useSync(
     }
   }
 
-  const input = useMemo(
-    () => ({ solvedIds, starredIds, reviewNotes, acCodes, mySolutions, solveRound }),
-    [solvedIds, starredIds, reviewNotes, acCodes, mySolutions, solveRound]
-  );
+  const input = useMemo(() => {
+    const official = (id: string) => !id.startsWith('local-');
+    const select = (data: Record<string, string>) =>
+      Object.fromEntries(Object.entries(data).filter(([key]) => official(key)));
+    return {
+      solvedIds: solvedIds.filter(official),
+      starredIds: starredIds.filter(official),
+      reviewNotes: select(reviewNotes),
+      acCodes: select(acCodes),
+      mySolutions: select(mySolutions),
+      solveRound,
+    };
+  }, [solvedIds, starredIds, reviewNotes, acCodes, mySolutions, solveRound]);
+  const inputKey = useMemo(() => JSON.stringify(input), [input]);
   const pending = useRef<typeof input | null>(null);
   const syncing = useRef(false);
-  const prevInput = useRef<typeof input | null>(null);
+  const prevInput = useRef<string | null>(null);
   const latestConfig = useRef(feishuConfig);
   useEffect(() => {
     latestConfig.current = feishuConfig;
@@ -161,12 +171,12 @@ export function useSync(
   const debounce = useRef<number | undefined>(undefined);
   useEffect(() => {
     // Initial hydration is not a user edit and must never overwrite a cloud document.
-    const changed = prevInput.current !== null && input !== prevInput.current;
-    prevInput.current = ready ? input : null;
+    const changed = prevInput.current !== null && inputKey !== prevInput.current;
+    prevInput.current = ready ? inputKey : null;
     if (!ready || !changed || !feishuConfig.autoSync || !feishuConfig.docToken) return;
     debounce.current = window.setTimeout(() => void send(input, false), 3000);
     return () => window.clearTimeout(debounce.current);
-  }, [input, ready, feishuConfig]);
+  }, [inputKey, ready, feishuConfig]);
 
   const handleManualFeishuSync = () => {
     if (!feishuConfig.docToken.trim()) return setFeishuSyncMsg('请先新建文档或填写文档 Token');

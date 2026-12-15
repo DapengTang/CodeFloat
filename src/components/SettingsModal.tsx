@@ -1,3 +1,5 @@
+import { bridge } from '../lib/bridge';
+import { restoreWorkspace, type Workspace } from '../hooks/useWorkspace';
 import React, { useState } from 'react';
 import {
   FileCode2,
@@ -32,6 +34,10 @@ export interface AiPreset {
 type SettingsTab = 'appearance' | 'practice' | 'integrations';
 
 interface SettingsModalProps {
+  onRestored: () => void;
+  workspace: Workspace;
+  canExport: boolean;
+  canRestore: boolean;
   open: boolean;
   onClose: () => void;
   // Files
@@ -114,6 +120,10 @@ const SettingRow: React.FC<{ label: string; children: React.ReactNode }> = ({ la
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   onClose,
+  workspace,
+  canExport,
+  canRestore,
+  onRestored,
   onOpenFile,
   onSavePy,
   onSaveMd,
@@ -348,6 +358,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </SectionCard>
 
+              <SectionCard title="学习数据与备份">
+                <BackupControls
+                  onRestored={onRestored}
+                  workspace={workspace}
+                  canExport={canExport}
+                  canRestore={canRestore}
+                />
+              </SectionCard>
               <SectionCard title="文件与默认保存目录">
                 <div className="grid grid-cols-3 gap-1.5">
                   <Button
@@ -619,3 +637,104 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 };
+
+function BackupControls({
+  workspace,
+  canExport,
+  canRestore,
+  onRestored,
+}: Pick<SettingsModalProps, 'onRestored' | 'workspace' | 'canExport' | 'canRestore'>) {
+  const [message, setMessage] = useState('');
+  const [preview, setPreview] = useState('');
+  React.useEffect(
+    () => () => {
+      void bridge.confirmBackup(false).catch(() => {});
+    },
+    []
+  );
+  const [busy, setBusy] = useState(false);
+  async function perform(action: 'export' | 'preview' | 'cancel' | 'restore') {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      if (action === 'export') {
+        if (await bridge.exportBackup(workspace)) setMessage('已导出学习备份');
+      } else if (action === 'preview') {
+        const data = await bridge.previewBackup();
+        if (!data) return;
+        const state = restoreWorkspace(data.workspace, null);
+        setPreview(
+          state.freeDrafts.length + ' 份自由草稿、' + Object.keys(state.practice).length + ' 道练习记录'
+        );
+      } else {
+        const restored = await bridge.confirmBackup(action === 'restore');
+        if (restored) {
+          onRestored();
+          return;
+        }
+        if (action === 'restore') throw new Error('请重新选择备份文件');
+        setPreview('');
+      }
+    } catch (e) {
+      setMessage('操作失败，原数据已保留。' + String(e));
+      setPreview('');
+      void bridge.confirmBackup(false).catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <p className="text-xs leading-5 text-[var(--text-secondary)]">
+        SQLite
+        本地存储。备份含草稿、用例、学习记录、笔记和编码偏好，不含密钥、Cookie、对话或外部文件。请妥善保管未加密的备份。
+      </p>
+      {preview ? (
+        <>
+          <p className="text-xs leading-5 text-[var(--amber)]">
+            备份中有 {preview}。恢复将替换当前学习数据并重新载入工作区，建议先导出当前数据。
+          </p>
+          <div className="flex gap-2">
+            <Button size="xs" variant="subtle" disabled={busy} onClick={() => perform('cancel')}>
+              取消恢复
+            </Button>
+            <Button
+              size="xs"
+              variant="danger"
+              disabled={busy || !canRestore}
+              onClick={() => perform('restore')}
+            >
+              确认替换并恢复
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="flex gap-2">
+          <Button
+            size="xs"
+            variant="subtle"
+            disabled={busy || !canExport}
+            onClick={() => perform('export')}
+          >
+            导出学习备份
+          </Button>
+          <Button
+            size="xs"
+            variant="subtle"
+            disabled={busy || !canRestore}
+            onClick={() => perform('preview')}
+          >
+            恢复备份
+          </Button>
+        </div>
+      )}
+      {!canRestore && <p className="text-xs">请等运行、AI 或同步任务完成后再恢复。</p>}
+      {message && (
+        <p role="status" className="break-words text-xs text-[var(--text-secondary)]">
+          {message}
+        </p>
+      )}
+    </>
+  );
+}

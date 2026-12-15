@@ -12,12 +12,15 @@ import json
 import os
 import random
 import sys
+import sqlite3
+from pathlib import Path
+from contextlib import closing
 from collections import Counter
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOT100_PATH = os.path.join(PROJECT_ROOT, "data", "hot100.json")
 SOLUTIONS_PATH = os.path.join(PROJECT_ROOT, "data", "solutions_hot100.json")
-USER_DATA_DIR = os.path.expanduser("~/Library/Application Support/codefloat")
+USER_DATA_DIR = os.environ.get("CODEFLOAT_DATA_DIR") or os.path.expanduser("~/Library/Application Support/codefloat")
 WORKSPACE_PATH = os.path.join(USER_DATA_DIR, "workspace.json")
 
 
@@ -29,6 +32,19 @@ def load_all():
         with open(SOLUTIONS_PATH, "r", encoding="utf-8") as f:
             solutions = json.load(f)
     ws = {}
+    db = Path(USER_DATA_DIR) / 'learning.sqlite'
+    if db.exists():
+        with closing(sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True)) as conn:
+            conn.execute("BEGIN")
+            row = conn.execute("SELECT value FROM meta WHERE name='settings'").fetchone()
+            if row:
+                ws = json.loads(row[0])
+                for area, key, value in conn.execute("SELECT area,id,value FROM records WHERE area IN ('reviewNotes','acCodes','mySolutions')"):
+                    ws.setdefault(area, {})[key] = json.loads(value)
+                # This helper feeds external review tools. Skip retired local IDs.
+                for key in ('solvedIds', 'starredIds'):
+                    ws[key] = [pid for pid in ws.get(key, []) if not pid.startswith('local-')]
+                return problems, solutions, ws
     if os.path.exists(WORKSPACE_PATH):
         with open(WORKSPACE_PATH, "r", encoding="utf-8") as f:
             ws = json.load(f)

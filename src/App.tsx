@@ -56,6 +56,12 @@ const AI_PRESETS: Array<{ label: string; baseUrl: string; model: string }> = [
 
 type DraftFile = { path: string; name?: string; format: 'py' | 'md' };
 export default function App() {
+  const [revision, setRevision] = useState(0);
+  return <Workbench key={revision} onRestored={() => setRevision((v) => v + 1)} />;
+}
+
+// Remount all draft-scoped state after a restore, including editor history and chat.
+function Workbench({ onRestored }: { onRestored: () => void }) {
   const { workspace, update, pack, status, warning } = useWorkspace();
   const workspaceReady = status === 'ready';
   const {
@@ -264,16 +270,19 @@ export default function App() {
     if (!saved) return;
     let cancelled = false;
     let frame = 0;
-    void bridge.setSidebar(resultCollapsed, saved.total).then((resized) => {
-      if (cancelled) return;
-      // Full-screen windows can't shrink. Keep the editor aligned against the right edge.
-      if (resized || !resultCollapsed) setPinnedWidth(undefined);
-      if (resultCollapsed) return;
-      frame = requestAnimationFrame(() => {
-        sidePanel.current?.resize(saved.width);
-        hiddenSide.current = null;
-      });
-    }).catch(() => showToast('无法调整窗口大小'));
+    void bridge
+      .setSidebar(resultCollapsed, saved.total)
+      .then((resized) => {
+        if (cancelled) return;
+        // Full-screen windows can't shrink. Keep the editor aligned against the right edge.
+        if (resized || !resultCollapsed) setPinnedWidth(undefined);
+        if (resultCollapsed) return;
+        frame = requestAnimationFrame(() => {
+          sidePanel.current?.resize(saved.width);
+          hiddenSide.current = null;
+        });
+      })
+      .catch(() => showToast('无法调整窗口大小'));
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
@@ -302,7 +311,18 @@ export default function App() {
     handleSaveAiConfig,
     handleGenerateMnemonic,
     handleBatchGenerateMnemonics,
-  } = useAI(workspace, update, pack, currentProblem, solutions, draftKey, activeCode, showToast, execution);
+  } = useAI(
+    workspace,
+    update,
+    pack,
+    currentProblem,
+    solutions,
+    draftKey,
+    activeCode,
+    showToast,
+    execution,
+    review.markHelp
+  );
 
   useEffect(() => {
     setLastFill(null);
@@ -505,7 +525,12 @@ export default function App() {
   // Global keyboard shortcuts (Cmd+S save, Cmd+\ stealth toggle, Cmd+I peek problem, Cmd+J terminal, Cmd+, settings)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (status === 'loading' || e.isComposing || (e.key === 'Escape' && e.defaultPrevented)) return;
+      if (
+        status === 'loading' ||
+        e.isComposing ||
+        (e.key === 'Escape' && e.defaultPrevented)
+      )
+        return;
       if (review.reviewOpen) {
         if (e.key === 'Escape') {
           review.setReviewOpen(false);
@@ -900,11 +925,20 @@ export default function App() {
             difficultyFilter={difficultyFilter}
           />
 
-          <Group orientation="horizontal" className="min-h-0 w-full flex-1 self-end"
-            style={{ maxWidth: resultCollapsed ? pinnedWidth : undefined }}>
+          <Group
+            orientation="horizontal"
+            className="min-h-0 w-full flex-1 self-end"
+            style={{ maxWidth: resultCollapsed ? pinnedWidth : undefined }}
+          >
             {!resultCollapsed && (
               <>
-                <Panel panelRef={sidePanel} id="practice-side" defaultSize="40%" minSize={190} maxSize="60%">
+                <Panel
+                  panelRef={sidePanel}
+                  id="practice-side"
+                  defaultSize="40%"
+                  minSize={190}
+                  maxSize="60%"
+                >
                   {resultPanelElement}
                 </Panel>
                 <Separator className="cf-panel-handle-v" />
@@ -1270,6 +1304,10 @@ export default function App() {
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsModal
+            onRestored={onRestored}
+            workspace={workspace}
+            canExport={workspaceReady}
+            canRestore={!running && !aiLoading && !lcSyncing && !feishuSyncing}
             open={settingsOpen}
             onClose={() => setSettingsOpen(false)}
             onOpenFile={handleOpenFile}

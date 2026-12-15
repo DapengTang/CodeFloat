@@ -4,14 +4,16 @@ export function formatAcmStdin(problem: Problem): string {
   const firstArgs = problem.testCases[0]?.args;
   if (!Array.isArray(firstArgs)) return '';
   const lines: string[] = [];
-  const token = (value: unknown) => value === '' ? '""' : String(value);
+  const token = (value: unknown) => (value === '' ? '""' : String(value));
   for (const arg of firstArgs) {
     if (!Array.isArray(arg)) {
       lines.push(String(arg));
       continue;
     }
-    const nested = Array.isArray(arg[0]) || problem.judgeType === 'random_list'
-      || problem.inputTypes?.[0] === 'List[ListNode]';
+    const nested =
+      Array.isArray(arg[0]) ||
+      problem.judgeType === 'random_list' ||
+      problem.inputTypes?.[0] === 'List[ListNode]';
     if (nested) {
       lines.push(String(arg.length));
       for (const row of arg) {
@@ -24,17 +26,14 @@ export function formatAcmStdin(problem: Problem): string {
   return lines.join('\n');
 }
 
-function buildAcmMainBody(
-  paramNames: string[],
-  firstArgs: unknown[],
-  problem: Problem
-): string {
+function buildAcmMainBody(paramNames: string[], firstArgs: unknown[], problem: Problem): string {
   const { entryPoint, inPlaceArgIndex } = problem;
   const call = `${entryPoint}(${paramNames.join(', ')})`;
   const treeResult = problem.outputType === 'TreeNode' || problem.compareMode === 'balanced_bst';
-  const callLines = inPlaceArgIndex !== undefined
-    ? `    ${call}\n    print(${paramNames[inPlaceArgIndex]})`
-    : `    print(${treeResult ? `tree_to_list(${call})` : call})`;
+  const callLines =
+    inPlaceArgIndex !== undefined
+      ? `    ${call}\n    print(${paramNames[inPlaceArgIndex]})`
+      : `    print(${treeResult ? `tree_to_list(${call})` : call})`;
 
   // Clean sys.stdin.read().split() patterns for common ACM signatures
   if (paramNames.length === 1) {
@@ -47,9 +46,10 @@ function buildAcmMainBody(
       return `    ${p0} = sys.stdin.readline().rstrip("\\r\\n")\n${callLines}`;
     }
     if (Array.isArray(v0) && !Array.isArray(v0[0])) {
-      const parse = v0.length === 0 || typeof v0[0] === 'number'
-        ? `list(map(int, data))`
-        : `["" if word == '""' else word for word in data]`;
+      const parse =
+        v0.length === 0 || typeof v0[0] === 'number'
+          ? `list(map(int, data))`
+          : `["" if word == '""' else word for word in data]`;
       return `    data = sys.stdin.read().split()\n    ${p0} = ${parse}\n${callLines}`;
     }
   }
@@ -57,15 +57,9 @@ function buildAcmMainBody(
   if (paramNames.length === 2) {
     const [p0, p1] = paramNames;
     const [v0, v1] = firstArgs;
-    if (
-      Array.isArray(v0) &&
-      !(v0.length > 0 && Array.isArray(v0[0])) &&
-      typeof v1 === 'number'
-    ) {
+    if (Array.isArray(v0) && !(v0.length > 0 && Array.isArray(v0[0])) && typeof v1 === 'number') {
       const parse0 =
-        v0.length === 0 || typeof v0[0] === 'number'
-          ? `list(map(int, data[:-1]))`
-          : `data[:-1]`;
+        v0.length === 0 || typeof v0[0] === 'number' ? `list(map(int, data[:-1]))` : `data[:-1]`;
       return `    data = sys.stdin.read().split()\n    if not data:\n        return\n    ${p0} = ${parse0}\n    ${p1} = int(data[-1])\n${callLines}`;
     }
     if (typeof v0 === 'number' && typeof v1 === 'number') {
@@ -115,11 +109,12 @@ function buildTreeListMainBody(problem: Problem, paramNames: string[]): string |
   };
 
   const callArgs = paramNames.join(', ');
-  const callBlock = outType === 'TreeNodeVal'
-    ? `    result = ${entry}(${callArgs})\n    print(result.val if result is not None else None)`
-    : inPlace !== undefined
-      ? `    ${entry}(${callArgs})\n    print(${wrapOut(paramNames[inPlace] || paramNames[0])})`
-      : `    print(${wrapOut(`${entry}(${callArgs})`)})`;
+  const callBlock =
+    outType === 'TreeNodeVal'
+      ? `    result = ${entry}(${callArgs})\n    print(result.val if result is not None else None)`
+      : inPlace !== undefined
+        ? `    ${entry}(${callArgs})\n    print(${wrapOut(paramNames[inPlace] || paramNames[0])})`
+        : `    print(${wrapOut(`${entry}(${callArgs})`)})`;
 
   if (inTypes.length === 1 && inTypes[0] === 'ListNode' && paramNames.length === 1) {
     return `    data = sys.stdin.read().split()\n    ${paramNames[0]} = build_linked_list(list(map(int, data)))\n${callBlock}`;
@@ -153,9 +148,10 @@ function buildTreeListMainBody(problem: Problem, paramNames: string[]): string |
 function buildSpecialListMainBody(problem: Problem): string | null {
   const entry = problem.entryPoint;
   if (problem.judgeType === 'cycle_list') {
-    const output = problem.outputType === 'CycleNodeIndex'
-      ? 'print(next((i for i, node in enumerate(nodes) if node is result), -1))'
-      : 'print(result)';
+    const output =
+      problem.outputType === 'CycleNodeIndex'
+        ? 'print(next((i for i, node in enumerate(nodes) if node is result), -1))'
+        : 'print(result)';
     return `    # 第一行是节点值，第二行是环入口下标（-1 表示无环）
     *values, pos = map(int, sys.stdin.read().split())
     nodes = [ListNode(v) for v in values]
@@ -310,19 +306,18 @@ export function buildProblemTemplate(problem: Problem, style: CodeStyleMode): st
     const imp = buildExplicitImports(rawStarter, false);
     return imp ? `${imp}\n\n${rawStarter}` : rawStarter;
   }
-  const bodyLines = lines
-    .slice(1)
-    .map((line) => (line.startsWith('    ') ? line.slice(4) : line));
+  const bodyLines = lines.slice(1).map((line) => (line.startsWith('    ') ? line.slice(4) : line));
   if (bodyLines[0]) {
-    bodyLines[0] = bodyLines[0]
-      .replace(/\(\s*self\s*,\s*/, '(')
-      .replace(/\(\s*self\s*\)/, '()');
+    bodyLines[0] = bodyLines[0].replace(/\(\s*self\s*,\s*/, '(').replace(/\(\s*self\s*\)/, '()');
   }
   const fnCode = bodyLines.join('\n').trimEnd();
 
   const firstArgs = problem.testCases[0]?.args;
   const signature = bodyLines[0]?.match(/\(([^)]*)\)/);
-  const paramNames = (signature?.[1] ?? '').split(',').map((p) => p.split(':')[0].trim()).filter(Boolean);
+  const paramNames = (signature?.[1] ?? '')
+    .split(',')
+    .map((p) => p.split(':')[0].trim())
+    .filter(Boolean);
   let mainBody = buildSpecialListMainBody(problem) ?? buildTreeListMainBody(problem, paramNames);
   if (!mainBody && Array.isArray(firstArgs) && paramNames.length === firstArgs.length) {
     mainBody = buildAcmMainBody(paramNames, firstArgs, problem);
